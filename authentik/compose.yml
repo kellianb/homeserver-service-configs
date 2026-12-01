@@ -93,6 +93,10 @@ services:
       - PG_AUTHENTIK_USER
       - PG_AUTHENTIK_PASSWORD
       - AK_SECRET_KEY
+
+      # Radarr
+      - AK_RADARR_CLIENT_ID
+      - AK_RADARR_CLIENT_SECRET
     volumes:
       # Immutable configs
       - ./templates:/templates:ro
@@ -109,6 +113,10 @@ secrets:
     file: "/containers/secrets/postgresql/authentik_password"
   AK_SECRET_KEY:
     file: "/containers/secrets/authentik/secret_key"
+  AK_RADARR_CLIENT_ID:
+    file: "/containers/secrets/authentik/radarr_client_id"
+  AK_RADARR_CLIENT_SECRET:
+    file: "/containers/secrets/authentik/radarr_client_secret"
 
 networks:
   aether-net:
