@@ -17,7 +17,7 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/PG_AUTHENTIK_PASSWORD
       AUTHENTIK_POSTGRESQL__USER: file:///run/secrets/PG_AUTHENTIK_USER
-      AUTHENTIK_SECRET_KEY: file:///run/secrets/AUTHENTIK_SECRET_KEY
+      AUTHENTIK_SECRET_KEY: file:///run/secrets/AK_SECRET_KEY
     networks:
       - aether-net
       - postgresql-net
@@ -32,7 +32,7 @@ services:
     secrets:
       - PG_AUTHENTIK_USER
       - PG_AUTHENTIK_PASSWORD
-      - AUTHENTIK_SECRET_KEY
+      - AK_SECRET_KEY
     volumes:
       # Immutable configs
       - ./templates:/templates:ro
@@ -80,7 +80,7 @@ services:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/PG_AUTHENTIK_PASSWORD
       AUTHENTIK_POSTGRESQL__USER: file:///run/secrets/PG_AUTHENTIK_USER
-      AUTHENTIK_SECRET_KEY: file:///run/secrets/AUTHENTIK_SECRET_KEY
+      AUTHENTIK_SECRET_KEY: file:///run/secrets/AK_SECRET_KEY
     restart: unless-stopped
     mem_limit: 4g
     healthcheck:
@@ -92,7 +92,7 @@ services:
     secrets:
       - PG_AUTHENTIK_USER
       - PG_AUTHENTIK_PASSWORD
-      - AUTHENTIK_SECRET_KEY
+      - AK_SECRET_KEY
     volumes:
       # Immutable configs
       - ./templates:/templates:ro
@@ -107,7 +107,7 @@ secrets:
     file: "/containers/secrets/postgresql/authentik_user"
   PG_AUTHENTIK_PASSWORD:
     file: "/containers/secrets/postgresql/authentik_password"
-  AUTHENTIK_SECRET_KEY:
+  AK_SECRET_KEY:
     file: "/containers/secrets/authentik/secret_key"
 
 networks:
