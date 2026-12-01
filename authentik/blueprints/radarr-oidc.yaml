@@ -2,6 +2,13 @@ version: 1
 metadata:
     name: "App - Radarr (OIDC)"
 entries:
+    # Ensure the reusable scope-mapping blueprint is applied first.
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+          identifiers:
+              path: custom/servarr-static-sub.yaml
+          required: true
+
     - model: authentik_providers_oauth2.oauth2provider
       id: provider
       identifiers:
@@ -59,7 +66,7 @@ entries:
                 ]
               - !Find [
                     authentik_providers_oauth2.scopemapping,
-                    [managed, goauthentik.io/providers/oauth2/scope-profile],
+                    [name, Servarr static sub mapping],
                 ]
 
     - model: authentik_core.application

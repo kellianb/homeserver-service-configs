@@ -152,7 +152,7 @@ services:
       RADARR__AUTH__OIDCAUTHORITY: https://auth.kellian.cloud/application/o/radarr/
       FILE__RADARR__AUTH__OIDCCLIENTID: /run/secrets/AK_RADARR_CLIENT_ID
       FILE__RADARR__AUTH__OIDCCLIENTSECRET: /run/secrets/AK_RADARR_CLIENT_SECRET
-      RADARR__AUTH__OIDCUSERIDENTIFIER: kellian.bechtel@proton.me
+      RADARR__AUTH__OIDCUSERIDENTIFIER: servarr-shared-user
     tmpfs:
       - /run:uid=1007,gid=3500,exec
     secrets:
