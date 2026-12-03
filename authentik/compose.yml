@@ -97,6 +97,10 @@ services:
       # Radarr
       - AK_RADARR_CLIENT_ID
       - AK_RADARR_CLIENT_SECRET
+
+      # Seerr
+      - AK_SEERR_CLIENT_ID
+      - AK_SEERR_CLIENT_SECRET
     volumes:
       # Immutable configs
       - ./templates:/templates:ro
@@ -117,6 +121,10 @@ secrets:
     file: "/containers/secrets/authentik/radarr_client_id"
   AK_RADARR_CLIENT_SECRET:
     file: "/containers/secrets/authentik/radarr_client_secret"
+  AK_SEERR_CLIENT_ID:
+    file: "/containers/secrets/authentik/seerr_client_id"
+  AK_SEERR_CLIENT_SECRET:
+    file: "/containers/secrets/authentik/seerr_client_secret"
 
 networks:
   aether-net:
