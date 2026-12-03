@@ -1,2 +1,2 @@
-FROM openproject/openproject:17.9@sha256:2d9a77fd8b7781ee3fea84ac232dd449c21ac4f84720b2e3019e8b1a0003684e
+FROM openproject/openproject:18.0@sha256:46641881e571f2caea3048f2b768f925cf3d6565777c0bb20a9403f3b608ebb7
 COPY ./enterprise_token.rb app/models/enterprise_token.rb
