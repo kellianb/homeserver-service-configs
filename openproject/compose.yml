@@ -1,25 +1,110 @@
 services:
-  openproject:
+  # ---------------------------------------------------------------------------
+  # One-shot: runs DB migrations + seeds, then exits. web/worker wait for it.
+  # ---------------------------------------------------------------------------
+  openproject-seeder:
     build:
       context: ./custom
       dockerfile: Containerfile
-    container_name: openproject
-    restart: unless-stopped
+    image: openproject-custom:17.9
+    container_name: openproject-seeder
+    restart: "on-failure:3"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        export DATABASE_URL="postgres://$$(cat /run/secrets/PG_OPENPROJECT_USER):$$(cat /run/secrets/PG_OPENPROJECT_PASSWORD)@postgresql:5432/openproject?pool=20&encoding=unicode&reconnect=true"
+        export SECRET_KEY_BASE="$$(cat /run/secrets/OPENPROJECT_SECRET_KEY_BASE)"
+        exec ./docker/prod/seeder
+    user: "1014:1014"
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=128m
+      - /app/tmp:mode=1777,size=128m
     networks:
-      - aether-net
-    pids_limit: 512
-    mem_limit: 4g # Rails + PostgreSQL + memcached in one container
+      - openproject-net
+      - postgresql-net
+    pids_limit: 256
+    mem_limit: 2g
+    secrets:
+      - PG_OPENPROJECT_USER
+      - PG_OPENPROJECT_PASSWORD
+      - OPENPROJECT_SECRET_KEY_BASE
     environment:
-      SECRET_KEY_BASE: ${OPENPROJECT_SECRET_KEY_BASE}
+      HOME: /tmp # no passwd entry for this uid; keep $HOME writable with read_only
+      OPENPROJECT_HTTPS: "true"
       OPENPROJECT_HOST__NAME: openproject.kellian.cloud
-      OPENPROJECT_HTTPS: "true" # TLS is terminated by Traefik
       OPENPROJECT_DEFAULT__LANGUAGE: en
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /containers/volumes/openproject/pgdata:/var/openproject/pgdata
       - /containers/volumes/openproject/assets:/var/openproject/assets
+
+  # ---------------------------------------------------------------------------
+  # Web (Puma on :8080)
+  # ---------------------------------------------------------------------------
+  openproject-web:
+    build:
+      context: ./custom
+      dockerfile: Containerfile
+    image: openproject-custom:17.9
+    container_name: openproject-web
+    restart: unless-stopped
+    command:
+      - /bin/bash
+      - -c
+      - |
+        export DATABASE_URL="postgres://$$(cat /run/secrets/PG_OPENPROJECT_USER):$$(cat /run/secrets/PG_OPENPROJECT_PASSWORD)@postgresql:5432/openproject?pool=20&encoding=unicode&reconnect=true"
+        export SECRET_KEY_BASE="$$(cat /run/secrets/OPENPROJECT_SECRET_KEY_BASE)"
+        exec ./docker/prod/web
+    user: "1014:1014"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=512m
+      - /app/tmp:mode=1777,size=128m
+    networks:
+      - aether-net
+      - openproject-net
+      - postgresql-net
+    pids_limit: 512
+    mem_limit: 2g
+    depends_on:
+      openproject-seeder:
+        condition: service_completed_successfully
+      openproject-cache:
+        condition: service_started
+    secrets:
+      - PG_OPENPROJECT_USER
+      - PG_OPENPROJECT_PASSWORD
+      - OPENPROJECT_SECRET_KEY_BASE
+    environment:
+      HOME: /tmp # no passwd entry for this uid; keep $HOME writable with read_only
+      OPENPROJECT_HTTPS: "true" # TLS is terminated by Traefik
+      OPENPROJECT_HOST__NAME: openproject.kellian.cloud
+      OPENPROJECT_ADDITIONAL__HOST__NAMES: openproject-web # lets hocuspocus call web directly
+      OPENPROJECT_DEFAULT__LANGUAGE: en
+      OPENPROJECT_RAILS__CACHE__STORE: memcache
+      OPENPROJECT_CACHE__MEMCACHE__SERVER: openproject-cache:11211
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: wss://openproject.kellian.cloud/hocuspocus
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__SECRET: ${OPENPROJECT_HOCUSPOCUS_SECRET}
+      RAILS_MIN_THREADS: "4"
+      RAILS_MAX_THREADS: "16"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /containers/volumes/openproject/assets:/var/openproject/assets
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health_checks/default"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=aether-net"
@@ -36,9 +121,134 @@ services:
       - "traefik.http.routers.openproject-secure.tls=true"
       - "traefik.http.routers.openproject-secure.tls.certresolver=cloudflare"
 
-      # openproject internal port
-      - "traefik.http.services.openproject.loadbalancer.server.port=80"
+      # Puma internal port
+      - "traefik.http.services.openproject.loadbalancer.server.port=8080"
+
+  # ---------------------------------------------------------------------------
+  # Background jobs (GoodJob)
+  # ---------------------------------------------------------------------------
+  openproject-worker:
+    build:
+      context: ./custom
+      dockerfile: Containerfile
+    image: openproject-custom:17.9
+    container_name: openproject-worker
+    restart: unless-stopped
+    command:
+      - /bin/bash
+      - -c
+      - |
+        export DATABASE_URL="postgres://$$(cat /run/secrets/PG_OPENPROJECT_USER):$$(cat /run/secrets/PG_OPENPROJECT_PASSWORD)@postgresql:5432/openproject?pool=20&encoding=unicode&reconnect=true"
+        export SECRET_KEY_BASE="$$(cat /run/secrets/OPENPROJECT_SECRET_KEY_BASE)"
+        exec ./docker/prod/worker
+    user: "1014:1014"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=512m
+      - /app/tmp:mode=1777,size=128m
+    networks:
+      - openproject-net
+      - postgresql-net
+    pids_limit: 256
+    mem_limit: 2g
+    depends_on:
+      openproject-seeder:
+        condition: service_completed_successfully
+      openproject-cache:
+        condition: service_started
+    secrets:
+      - PG_OPENPROJECT_USER
+      - PG_OPENPROJECT_PASSWORD
+      - OPENPROJECT_SECRET_KEY_BASE
+    environment:
+      HOME: /tmp # no passwd entry for this uid; keep $HOME writable with read_only
+      OPENPROJECT_HTTPS: "true"
+      OPENPROJECT_HOST__NAME: openproject.kellian.cloud
+      OPENPROJECT_DEFAULT__LANGUAGE: en
+      OPENPROJECT_RAILS__CACHE__STORE: memcache
+      OPENPROJECT_CACHE__MEMCACHE__SERVER: openproject-cache:11211
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: wss://openproject.kellian.cloud/hocuspocus
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__SECRET: ${OPENPROJECT_HOCUSPOCUS_SECRET}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /containers/volumes/openproject/assets:/var/openproject/assets
+
+  # ---------------------------------------------------------------------------
+  # Cache (memcached)
+  # ---------------------------------------------------------------------------
+  openproject-cache:
+    image: memcached:1.6-alpine
+    container_name: openproject-cache
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    networks:
+      - openproject-net
+    pids_limit: 64
+    mem_limit: 256m
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+
+  # ---------------------------------------------------------------------------
+  # Real-time collaborative editing (Hocuspocus, websocket on :1234)
+  # Reached through Traefik at https://openproject.kellian.cloud/hocuspocus
+  # ---------------------------------------------------------------------------
+  openproject-hocuspocus:
+    image: openproject/hocuspocus:17.9.10
+    container_name: openproject-hocuspocus
+    restart: unless-stopped
+    user: "1014:1014"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    networks:
+      - aether-net
+      - openproject-net
+    pids_limit: 128
+    mem_limit: 512m
+    environment:
+      SECRET: ${OPENPROJECT_HOCUSPOCUS_SECRET}
+      OPENPROJECT_URL: http://openproject-web:8080
+      OPENPROJECT_HTTPS: "true"
+      HOME: /tmp # npm writes its logs/cache under $HOME, which must be writable with read_only
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=aether-net"
+
+      # HTTPS router, path-based, takes precedence over the main openproject router
+      - "traefik.http.routers.openproject-hocuspocus.entrypoints=https"
+      - "traefik.http.routers.openproject-hocuspocus.rule=Host(`openproject.kellian.cloud`) && PathPrefix(`/hocuspocus`)"
+      - "traefik.http.routers.openproject-hocuspocus.priority=100"
+      - "traefik.http.routers.openproject-hocuspocus.tls=true"
+      - "traefik.http.routers.openproject-hocuspocus.tls.certresolver=cloudflare"
+
+      # hocuspocus internal port
+      - "traefik.http.services.openproject-hocuspocus.loadbalancer.server.port=1234"
 
 networks:
   aether-net:
     external: true
+  postgresql-net:
+    external: true
+  openproject-net: {} # private network between the OpenProject containers
+
+secrets:
+  PG_OPENPROJECT_USER:
+    file: "/containers/secrets/postgresql/openproject_user"
+  PG_OPENPROJECT_PASSWORD:
+    file: "/containers/secrets/postgresql/openproject_password"
+  OPENPROJECT_SECRET_KEY_BASE:
+    file: "/containers/secrets/openproject/secret_key_base"
