@@ -59,7 +59,6 @@ services:
       - |
         export DATABASE_URL="postgres://$$(cat /run/secrets/PG_OPENPROJECT_USER):$$(cat /run/secrets/PG_OPENPROJECT_PASSWORD)@postgresql:5432/openproject?pool=20&encoding=unicode&reconnect=true"
         export SECRET_KEY_BASE="$$(cat /run/secrets/OPENPROJECT_SECRET_KEY_BASE)"
-        export OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__SECRET="$$(cat /run/secrets/OPENPROJECT_HOCUSPOCUS_SECRET)"
         exec ./docker/prod/web
     user: "1014:1014"
     security_opt:
@@ -85,7 +84,6 @@ services:
       - PG_OPENPROJECT_USER
       - PG_OPENPROJECT_PASSWORD
       - OPENPROJECT_SECRET_KEY_BASE
-      - OPENPROJECT_HOCUSPOCUS_SECRET
     environment:
       HOME: /tmp # no passwd entry for this uid; keep $HOME writable with read_only
       OPENPROJECT_HTTPS: "true" # TLS is terminated by Traefik
@@ -95,6 +93,7 @@ services:
       OPENPROJECT_RAILS__CACHE__STORE: memcache
       OPENPROJECT_CACHE__MEMCACHE__SERVER: openproject-cache:11211
       OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: wss://openproject.kellian.cloud/hocuspocus
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__SECRET: ${OPENPROJECT_HOCUSPOCUS_SECRET}
       RAILS_MIN_THREADS: "4"
       RAILS_MAX_THREADS: "16"
     volumes:
@@ -141,7 +140,6 @@ services:
       - |
         export DATABASE_URL="postgres://$$(cat /run/secrets/PG_OPENPROJECT_USER):$$(cat /run/secrets/PG_OPENPROJECT_PASSWORD)@postgresql:5432/openproject?pool=20&encoding=unicode&reconnect=true"
         export SECRET_KEY_BASE="$$(cat /run/secrets/OPENPROJECT_SECRET_KEY_BASE)"
-        export OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__SECRET="$$(cat /run/secrets/OPENPROJECT_HOCUSPOCUS_SECRET)"
         exec ./docker/prod/worker
     user: "1014:1014"
     security_opt:
@@ -166,7 +164,6 @@ services:
       - PG_OPENPROJECT_USER
       - PG_OPENPROJECT_PASSWORD
       - OPENPROJECT_SECRET_KEY_BASE
-      - OPENPROJECT_HOCUSPOCUS_SECRET
     environment:
       HOME: /tmp # no passwd entry for this uid; keep $HOME writable with read_only
       OPENPROJECT_HTTPS: "true"
@@ -175,6 +172,7 @@ services:
       OPENPROJECT_RAILS__CACHE__STORE: memcache
       OPENPROJECT_CACHE__MEMCACHE__SERVER: openproject-cache:11211
       OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: wss://openproject.kellian.cloud/hocuspocus
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__SECRET: ${OPENPROJECT_HOCUSPOCUS_SECRET}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /containers/volumes/openproject/assets:/var/openproject/assets
@@ -219,17 +217,8 @@ services:
       - openproject-net
     pids_limit: 128
     mem_limit: 512m
-    # The image reads SECRET from the environment, so load it from the Docker secret first
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        export SECRET="$$(cat /run/secrets/OPENPROJECT_HOCUSPOCUS_SECRET)"
-        cd /app
-        exec npm run start
-    secrets:
-      - OPENPROJECT_HOCUSPOCUS_SECRET
     environment:
+      SECRET: ${OPENPROJECT_HOCUSPOCUS_SECRET}
       OPENPROJECT_URL: http://openproject-web:8080
       OPENPROJECT_HTTPS: "true"
       HOME: /tmp # npm writes its logs/cache under $HOME, which must be writable with read_only
@@ -263,5 +252,3 @@ secrets:
     file: "/containers/secrets/postgresql/openproject_password"
   OPENPROJECT_SECRET_KEY_BASE:
     file: "/containers/secrets/openproject/secret_key_base"
-  OPENPROJECT_HOCUSPOCUS_SECRET:
-    file: "/containers/secrets/openproject/hocuspocus_secret"
