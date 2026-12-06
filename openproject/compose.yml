@@ -1,7 +1,4 @@
 services:
-  # ---------------------------------------------------------------------------
-  # One-shot: runs DB migrations + seeds, then exits. web/worker wait for it.
-  # ---------------------------------------------------------------------------
   openproject-seeder:
     build:
       context: ./custom
@@ -43,9 +40,6 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - /containers/volumes/openproject/assets:/var/openproject/assets
 
-  # ---------------------------------------------------------------------------
-  # Web (Puma on :8080)
-  # ---------------------------------------------------------------------------
   openproject-web:
     build:
       context: ./custom
@@ -124,9 +118,6 @@ services:
       # Puma internal port
       - "traefik.http.services.openproject.loadbalancer.server.port=8080"
 
-  # ---------------------------------------------------------------------------
-  # Background jobs (GoodJob)
-  # ---------------------------------------------------------------------------
   openproject-worker:
     build:
       context: ./custom
@@ -177,11 +168,8 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - /containers/volumes/openproject/assets:/var/openproject/assets
 
-  # ---------------------------------------------------------------------------
-  # Cache (memcached)
-  # ---------------------------------------------------------------------------
   openproject-cache:
-    image: memcached:1.6-alpine
+    image: memcached:1.6-alpine@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d
     container_name: openproject-cache
     restart: unless-stopped
     security_opt:
@@ -196,12 +184,8 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
 
-  # ---------------------------------------------------------------------------
-  # Real-time collaborative editing (Hocuspocus, websocket on :1234)
-  # Reached through Traefik at https://openproject.kellian.cloud/hocuspocus
-  # ---------------------------------------------------------------------------
   openproject-hocuspocus:
-    image: openproject/hocuspocus:17.9.10
+    image: openproject/hocuspocus@sha256:bfa9ed0066367d96a248402661ee5755b21229498a2c18ed1aab517730cf7721
     container_name: openproject-hocuspocus
     restart: unless-stopped
     user: "1014:1014"
@@ -243,7 +227,7 @@ networks:
     external: true
   postgresql-net:
     external: true
-  openproject-net: {} # private network between the OpenProject containers
+  openproject-net: {}
 
 secrets:
   PG_OPENPROJECT_USER:
