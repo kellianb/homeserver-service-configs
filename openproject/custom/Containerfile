@@ -1,2 +1,2 @@
-FROM openproject/openproject:17.9-slim@sha256:ab00f7b66207ba98b92f8d02a420e1003bb08c74ca5f698ac5b4e79d9d5910ea
+FROM openproject/openproject:18.0-slim@sha256:8dc8ce665d08be13f30b9949aba683773941cffc3740e6edbd2da03252e3f3b3
 COPY --chown=app:app --chmod=0644 ./enterprise_token.rb app/models/enterprise_token.rb
