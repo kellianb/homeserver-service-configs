@@ -185,7 +185,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
 
   openproject-hocuspocus:
-    image: openproject/hocuspocus:18.0.1@sha256:562017a9a3d66bcf394f91ae8bd50c4f3b93c98abdbff95e9a146d271679c038
+    image: openproject/hocuspocus:18.0.2@sha256:408d869d65de726100331fdac9307f31e4fed8016dd1d79539d04acce563b644
     container_name: openproject-hocuspocus
     restart: unless-stopped
     user: "1014:1014"
