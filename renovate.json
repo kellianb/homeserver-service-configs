@@ -31,7 +31,7 @@
     {
       "description": "LinuxServer.io images: parse version + -lsNNN build revision",
       "matchPackageNames": ["ghcr.io/linuxserver/**"],
-      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?(?:-ls(?<revision>\\d+))?$"
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?-ls(?<revision>\\d+)$"
     },
     {
       "description": "qBittorrent: keep libtorrent version as compatibility group",
