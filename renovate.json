@@ -17,9 +17,12 @@
     },
     {
       "description": "Databases need manual migration planning",
-      "matchPackageNames": [
+      "matchDepNames": [
+        "postgres",
         "docker.io/library/postgres",
+        "redis",
         "docker.io/library/redis",
+        "mariadb",
         "docker.io/library/mariadb"
       ],
       "matchUpdateTypes": ["major"],
@@ -28,7 +31,12 @@
     {
       "description": "LinuxServer.io images: parse version + -lsNNN build revision",
       "matchPackageNames": ["ghcr.io/linuxserver/**"],
-      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)(?:-ls(?<revision>\\d+))?$"
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?(?:-ls(?<revision>\\d+))?$"
+    },
+    {
+      "description": "qBittorrent: keep libtorrent version as compatibility group",
+      "matchPackageNames": ["ghcr.io/linuxserver/qbittorrent"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)_v(?<compatibility>\\d+\\.\\d+\\.\\d+)-ls(?<revision>\\d+)$"
     }
   ]
 }
