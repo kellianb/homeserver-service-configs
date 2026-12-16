@@ -256,7 +256,7 @@ services:
       - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
 
   bazarr:
-    image: ghcr.io/linuxserver/bazarr:v1.6.2-ls370@sha256:9a625883f054e722795affe5e3ca71057e6ed817ecdf99f4a99624346fcc509c
+    image: ghcr.io/linuxserver/bazarr:v1.6.3-ls377@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
     container_name: bazarr
     user: "1009:3500"
     restart: unless-stopped
