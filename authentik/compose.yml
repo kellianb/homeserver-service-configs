@@ -101,6 +101,10 @@ services:
       # Seerr
       - AK_SEERR_CLIENT_ID
       - AK_SEERR_CLIENT_SECRET
+
+      # Bazarr
+      - AK_BAZARR_CLIENT_ID
+      - AK_BAZARR_CLIENT_SECRET
     volumes:
       # Immutable configs
       - ./templates:/templates:ro
@@ -125,6 +129,10 @@ secrets:
     file: "/containers/secrets/authentik/seerr_client_id"
   AK_SEERR_CLIENT_SECRET:
     file: "/containers/secrets/authentik/seerr_client_secret"
+  AK_BAZARR_CLIENT_ID:
+    file: "/containers/secrets/authentik/bazarr_client_id"
+  AK_BAZARR_CLIENT_SECRET:
+    file: "/containers/secrets/authentik/bazarr_client_secret"
 
 networks:
   aether-net:
