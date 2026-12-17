@@ -2,9 +2,16 @@ version: 1
 metadata:
     name: "App - Bazarr (OIDC)"
 entries:
-    # Bazarr only requests the "openid" scope, so the static subject has to be
-    # attached to that scope (the shared Servarr mapping lives on "profile" and
-    # would never be applied to Bazarr logins).
+    # Ensure the reusable scope-mapping blueprint is applied first.
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+          identifiers:
+              path: custom/servarr-static-sub.yaml
+          required: true
+
+    # Bazarr only requests the "openid" scope, so the static subject also has to
+    # be attached to that scope (the shared Servarr mapping lives on "profile"
+    # and is not applied unless a client asks for that scope).
     - model: authentik_providers_oauth2.scopemapping
       id: bazarr_static_sub_mapping
       identifiers:
