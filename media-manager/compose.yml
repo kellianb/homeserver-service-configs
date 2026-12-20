@@ -11,8 +11,8 @@ services:
       - VPN_TYPE=wireguard
       - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
       - SERVER_COUNTRIES=${SERVER_COUNTRIES}
-      # Ports other containers on aether-net may reach (qbittorrent, flaresolverr, http proxy). Not published on the host.
-      - FIREWALL_INPUT_PORTS=8080,8191,8888
+      # Ports other containers on aether-net may reach (qbittorrent, flaresolverr, http proxy, slskd UI). Not published on the host.
+      - FIREWALL_INPUT_PORTS=8080,8191,8888,5030
       # HTTP proxy so Prowlarr can send indexer traffic through the VPN (use via an Indexer Proxy + tag)
       - HTTPPROXY=on
       - HTTPPROXY_USER=${HTTPPROXY_USER:?proxy user required}
@@ -45,6 +45,23 @@ services:
       - "traefik.http.routers.qbittorrent-secure.service=qbittorrent"
 
       - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
+
+      # slskd: HTTP redirect
+      - "traefik.http.routers.slskd.entrypoints=http"
+      - "traefik.http.routers.slskd.rule=Host(`slskd.kellian.cloud`)"
+      - "traefik.http.middlewares.slskd-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.routers.slskd.middlewares=slskd-https-redirect"
+      - "traefik.http.routers.slskd.service=slskd"
+
+      # slskd: HTTPS router (authentik forward auth in front, native OIDC behind it)
+      - "traefik.http.routers.slskd-secure.entrypoints=https"
+      - "traefik.http.routers.slskd-secure.rule=Host(`slskd.kellian.cloud`)"
+      - "traefik.http.routers.slskd-secure.tls=true"
+      - "traefik.http.routers.slskd-secure.tls.certresolver=cloudflare"
+      - "traefik.http.routers.slskd-secure.middlewares=authentik-forward@file"
+      - "traefik.http.routers.slskd-secure.service=slskd"
+
+      - "traefik.http.services.slskd.loadbalancer.server.port=5030"
 
   qbittorrent:
     image: ghcr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls486@sha256:05c1454f9a32967affc1f34f67f8cc0cc57dd805dca45489fe797095a6286556
@@ -92,6 +109,71 @@ services:
       LOG_LEVEL: info
     volumes:
       - /etc/localtime:/etc/localtime:ro
+
+  # Soulseek client (slskdN fork). Shares gluetun's network namespace like qbittorrent: no VPN, no network.
+  # Host prerequisites (one time):
+  #   install -d -o 1015 -g 3500 -m 2770 /media/downloads/soulseek /containers/volumes/slskd
+  #   secrets in /containers/secrets/slskd/{web_password,jwt_key,soulseek_username,soulseek_password}
+  #   and /containers/secrets/authentik/slskd_client_{id,secret}, same ownership/mode as the other secrets
+  #   (create them with printf '%s', no trailing newline; hex strings are fine for the passwords)
+  #   SLSKD_OIDC_ALLOWED_EMAILS in .env: the verified email(s) that get the Administrator role
+  slskd:
+    image: ghcr.io/snapetech-org/slskdn:2026121619-slskdn.362 # Renovate adds the @sha256 digest
+    container_name: slskd
+    user: "1015:3500"
+    restart: unless-stopped
+    network_mode: "service:gluetun" # Everything goes through the VPN, no network of its own = kill switch
+    entrypoint: ["/bin/bash", "/entrypoint/slskd-entrypoint.sh"] # FILE__ secrets, then the image's normal entrypoint
+    command: ["./slskd", "--config", "/etc/slskd/slskd.yml", "--app-dir", "/app"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
+    mem_limit: 4g
+    memswap_limit: 4g
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      # The image check has a 60 minute start period; 5030 is reachable on localhost via gluetun's namespace
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5030/health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    environment:
+      HOME: /tmp
+      SLSKD_UMASK: "0007" # files 0660 / dirs 0770: group 3500 (Lidarr etc.) can read and write, others nothing
+      SLSKD_STRICT_APP_DIR_PERMISSIONS: "true"
+      DOTNET_BUNDLE_EXTRACT_BASE_DIR: /tmp/.net
+      SLSKD_USERNAME: slskd # web UI admin login (password login stays available next to OIDC)
+      FILE__SLSKD_PASSWORD: /run/secrets/SLSKD_WEB_PASSWORD
+      FILE__SLSKD_JWT_KEY: /run/secrets/SLSKD_JWT_KEY
+      FILE__SLSKD_SLSK_USERNAME: /run/secrets/SLSKD_SOULSEEK_USERNAME
+      FILE__SLSKD_SLSK_PASSWORD: /run/secrets/SLSKD_SOULSEEK_PASSWORD
+      FILE__SLSKD_OIDC_CLIENT_ID: /run/secrets/AK_SLSKD_CLIENT_ID
+      FILE__SLSKD_OIDC_CLIENT_SECRET: /run/secrets/AK_SLSKD_CLIENT_SECRET
+      FILE__SLSKD_OIDC_ALLOWED_EMAILS: /run/secrets/SLSKD_OIDC_ALLOWED_EMAILS
+    tmpfs:
+      - /tmp:size=256m,noexec,nosuid,nodev
+      - /run:size=32m,noexec,nosuid,nodev
+    secrets:
+      - SLSKD_WEB_PASSWORD
+      - SLSKD_JWT_KEY
+      - SLSKD_SOULSEEK_USERNAME
+      - SLSKD_SOULSEEK_PASSWORD
+      - AK_SLSKD_CLIENT_ID
+      - AK_SLSKD_CLIENT_SECRET
+      - SLSKD_OIDC_ALLOWED_EMAILS
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./slskd/slskd.yml:/etc/slskd/slskd.yml:ro
+      - ./slskd/entrypoint.sh:/entrypoint/slskd-entrypoint.sh:ro
+      - /containers/volumes/slskd:/app
+      - /media/downloads/soulseek:/media/downloads/soulseek # only this subfolder, same path as the *arr containers see it
 
   sonarr:
     image: ghcr.io/linuxserver/sonarr:4.0.20.3014-ls329@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc
@@ -337,6 +419,20 @@ networks:
     external: true
 
 secrets:
+  SLSKD_WEB_PASSWORD:
+    file: "/containers/secrets/slskd/web_password"
+  SLSKD_JWT_KEY:
+    file: "/containers/secrets/slskd/jwt_key"
+  SLSKD_SOULSEEK_USERNAME:
+    file: "/containers/secrets/slskd/soulseek_username"
+  SLSKD_SOULSEEK_PASSWORD:
+    file: "/containers/secrets/slskd/soulseek_password"
+  SLSKD_OIDC_ALLOWED_EMAILS:
+    file: "/containers/secrets/slskd/oidc_allowed_emails"
+  AK_SLSKD_CLIENT_ID:
+    file: "/containers/secrets/authentik/slskd_client_id"
+  AK_SLSKD_CLIENT_SECRET:
+    file: "/containers/secrets/authentik/slskd_client_secret"
   AK_RADARR_CLIENT_ID:
     file: "/containers/secrets/authentik/radarr_client_id"
   AK_RADARR_CLIENT_SECRET:
