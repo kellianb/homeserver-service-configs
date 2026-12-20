@@ -1,0 +1,39 @@
+# slskdN configuration. Mounted read-only into the container, so nothing in the
+# web UI can persist changes to it. Secrets are NOT stored here: they are read
+# from files by entrypoint.sh (FILE__SLSKD_* variables in compose.yml).
+#
+# Precedence note: slskdN applies YAML *after* environment variables, so anything
+# set below wins over SLSKD_* variables. Keep secrets out of this file.
+
+remote_configuration: false # nothing can change the running config over the API
+remote_file_management: false
+
+instance_name: slskd
+
+flags:
+  no_logo: true
+  no_version_check: true # no outbound check against GitHub
+  no_config_watch: true # config is immutable, no need for a file watcher
+
+directories:
+  downloads: /media/downloads/soulseek
+  incomplete: /media/downloads/soulseek/.incomplete # same filesystem, so completing a file is a rename
+
+web:
+  port: 5030
+  https:
+    disabled: true # TLS is terminated by Traefik
+  enforce_security: true # refuse to start on dangerous combinations (e.g. auth disabled)
+  authentication:
+    oidc:
+      provider: authentik # display hint only
+      issuer_url: https://auth.kellian.cloud/application/o/slskd/
+      redirect_uri: https://slskd.kellian.cloud/signin-oidc
+      scopes: openid profile email
+      # client_id / client_secret: FILE__SLSKD_OIDC_CLIENT_ID / _CLIENT_SECRET
+      # allowed_emails: SLSKD_OIDC_ALLOWED_EMAILS (grants Administrator, set in .env)
+      allow_any_verified_user: false
+      allow_private_issuer: false
+
+feature:
+  swagger: false # no API explorer in production

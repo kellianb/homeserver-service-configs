@@ -25,3 +25,20 @@ entries:
                   "groups": [group.name for group in request.user.groups.all()],
                   "picture": avatar if avatar and not avatar.startswith("data:") else None,
               })
+
+    # Authentik's default email mapping returns email_verified=false since 2025.10. Apps that
+    # only admit verified emails (slskd) attach this mapping instead of the default one. Like the
+    # static sub above, every user gets the same shared identity, so the app's email allow-list
+    # only needs this one address and access is decided in authentik (application policy).
+    - model: authentik_providers_oauth2.scopemapping
+      id: servarr_email_verified_mapping
+      identifiers:
+          name: Servarr email verified mapping
+      attrs:
+          scope_name: email
+          description: "Shared static email address, reported as verified"
+          expression: |
+              return {
+                  "email": "servarr-shared-user@kellian.cloud",
+                  "email_verified": True,
+              }
