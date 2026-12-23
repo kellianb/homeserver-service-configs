@@ -9,19 +9,6 @@ entries:
               path: custom/servarr-static-sub.yaml
           required: true
 
-    # Bazarr only requests the "openid" scope, so the static subject also has to
-    # be attached to that scope (the shared Servarr mapping lives on "profile"
-    # and is not applied unless a client asks for that scope).
-    - model: authentik_providers_oauth2.scopemapping
-      id: bazarr_static_sub_mapping
-      identifiers:
-          name: Bazarr static sub mapping
-      attrs:
-          scope_name: openid
-          description: "Static OIDC subject for Bazarr's allowed-subjects list"
-          expression: |
-              return {"sub": "servarr-shared-user"}
-
     - model: authentik_providers_oauth2.oauth2provider
       id: provider
       identifiers:
@@ -73,7 +60,11 @@ entries:
                     authentik_providers_oauth2.scopemapping,
                     [name, Servarr static sub mapping],
                 ]
-              - !KeyOf bazarr_static_sub_mapping
+              # Bazarr only requests the "openid" scope, so the shared static subject is also attached to it
+              - !Find [
+                    authentik_providers_oauth2.scopemapping,
+                    [name, Servarr openid static sub mapping],
+                ]
 
     - model: authentik_core.application
       id: app
