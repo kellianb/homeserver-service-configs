@@ -26,6 +26,19 @@ entries:
                   "picture": avatar if avatar and not avatar.startswith("data:") else None,
               })
 
+    # Same static subject on the "openid" scope, for clients that request nothing else (e.g.
+    # Bazarr): the mapping above lives on "profile" and is not applied unless a client asks for
+    # that scope.
+    - model: authentik_providers_oauth2.scopemapping
+      id: servarr_openid_static_sub_mapping
+      identifiers:
+          name: Servarr openid static sub mapping
+      attrs:
+          scope_name: openid
+          description: "Shared static OIDC subject on the openid scope"
+          expression: |
+              return {"sub": "servarr-shared-user"}
+
     # Authentik's default email mapping returns email_verified=false since 2025.10. Apps that
     # only admit verified emails (slskd) attach this mapping instead of the default one. Like the
     # static sub above, every user gets the same shared identity, so the app's email allow-list
