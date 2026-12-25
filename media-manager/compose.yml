@@ -118,7 +118,7 @@ services:
   #   (create them with printf '%s', no trailing newline; hex strings are fine for the passwords)
   #   SLSKD_OIDC_ALLOWED_EMAILS in .env: the verified email(s) that get the Administrator role
   slskd:
-    image: ghcr.io/snapetech-org/slskdn:2026121619-slskdn.362 # Renovate adds the @sha256 digest
+    image: ghcr.io/snapetech-org/slskdn:2026121619-slskdn.362@sha256:9f5e03f8cee83bdd40cd7a40e6e3ded26ba7c8568b54cc7530b0d7e5c74f067b # Renovate adds the @sha256 digest
     container_name: slskd
     user: "1015:3500"
     restart: unless-stopped
