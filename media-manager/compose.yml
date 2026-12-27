@@ -215,7 +215,7 @@ services:
       - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
 
   radarr:
-    image: ghcr.io/linuxserver/radarr:7.1.2.11103-ls332@sha256:70ac2568d013c5dbdd19c4d44096aa21bf6bd4f72df1c0acbb5a032074b3ca3d
+    image: ghcr.io/linuxserver/radarr:7.1.2.11103-ls333@sha256:19c62708aa10459ab1a71261e0b3d4827f619a08a6b0d9b10deea854b587f25a
     container_name: radarr
     user: "1007:3500"
     restart: unless-stopped
