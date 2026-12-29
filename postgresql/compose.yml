@@ -26,6 +26,8 @@ services:
       - PG_AUTHENTIK_PASSWORD
       - PG_OPENPROJECT_USER
       - PG_OPENPROJECT_PASSWORD
+      - PG_CODER_USER
+      - PG_CODER_PASSWORD
     healthcheck:
       interval: 30s
       retries: 5
@@ -60,6 +62,11 @@ secrets:
     file: "/containers/secrets/postgresql/openproject_user"
   PG_OPENPROJECT_PASSWORD:
     file: "/containers/secrets/postgresql/openproject_password"
+  # Coder
+  PG_CODER_USER:
+    file: "/containers/secrets/postgresql/coder_user"
+  PG_CODER_PASSWORD:
+    file: "/containers/secrets/postgresql/coder_password"
 
 networks:
   postgresql-net:

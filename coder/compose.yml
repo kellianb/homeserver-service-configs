@@ -1,0 +1,115 @@
+# Coder: remote development workspaces. Only the control plane runs here. The workspaces are containers on a
+# separate docker daemon in the LXC pve01-workspaces, which Coder controls over mTLS (no docker socket needed).
+# Setup: see README.md
+services:
+  coder:
+    image: ghcr.io/coder/coder:v2.39.9 # Renovate adds the @sha256 digest
+    container_name: coder
+    user: "1016:3500"
+    restart: unless-stopped
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        PG_USER="$$(cat /run/secrets/PG_CODER_USER)"
+        PG_PASSWORD="$$(cat /run/secrets/PG_CODER_PASSWORD)"
+        CODER_OIDC_CLIENT_ID="$$(cat /run/secrets/AK_CODER_CLIENT_ID)"
+        CODER_OIDC_CLIENT_SECRET="$$(cat /run/secrets/AK_CODER_CLIENT_SECRET)"
+        export CODER_OIDC_CLIENT_ID CODER_OIDC_CLIENT_SECRET
+        export CODER_PG_CONNECTION_URL="postgresql://$${PG_USER}:$${PG_PASSWORD}@postgresql:5432/coder?sslmode=disable"
+        exec /opt/coder server
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:mode=1777,size=512m
+    pids_limit: 512
+    mem_limit: 4g
+    networks:
+      - aether-net
+      - postgresql-net
+    environment:
+      HOME: /home/coder
+      CODER_HTTP_ADDRESS: 0.0.0.0:7080
+      CODER_ACCESS_URL: https://code.kellian.cloud
+      CODER_DERP_FORCE_WEBSOCKETS: "true" # Cloudflare does not pass "Upgrade: derp"
+
+      # Docker daemon for the workspaces, read by the docker provider in template/main.tf
+      DOCKER_HOST: tcp://192.168.178.205:2376 # pve01-workspaces
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /run/secrets/docker
+
+      # Login only through authentik, access is decided there (application policy).
+      # The first user to log in becomes owner.
+      CODER_OIDC_ISSUER_URL: https://auth.kellian.cloud/application/o/coder/
+      CODER_OIDC_SCOPES: openid,profile,email,offline_access # offline_access = refresh tokens
+      CODER_OIDC_IGNORE_EMAIL_VERIFIED: "true" # authentik returns email_verified=false since 2025.10
+      CODER_OIDC_SIGN_IN_TEXT: Sign in with authentik
+      CODER_DISABLE_PASSWORD_AUTH: "true"
+      CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE: "false"
+    secrets:
+      - PG_CODER_USER
+      - PG_CODER_PASSWORD
+      - AK_CODER_CLIENT_ID
+      - AK_CODER_CLIENT_SECRET
+      - source: CODER_DOCKER_CA
+        target: /run/secrets/docker/ca.pem
+      - source: CODER_DOCKER_CERT
+        target: /run/secrets/docker/cert.pem
+      - source: CODER_DOCKER_KEY
+        target: /run/secrets/docker/key.pem
+    volumes:
+      # System resources
+      - /etc/localtime:/etc/localtime:ro
+
+      # Mutable volumes
+      - /containers/volumes/coder:/home/coder # Only caches (terraform providers, agent binaries), state is in postgres
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:7080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=aether-net"
+
+      # HTTP redirect
+      - "traefik.http.routers.coder.entrypoints=http"
+      - "traefik.http.routers.coder.rule=Host(`code.kellian.cloud`)"
+      - "traefik.http.middlewares.coder-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.routers.coder.middlewares=coder-https-redirect"
+
+      # HTTPS router (no authentik forward auth: it would break the coder CLI and IDE plugins, native OIDC is used)
+      - "traefik.http.routers.coder-secure.entrypoints=https"
+      - "traefik.http.routers.coder-secure.rule=Host(`code.kellian.cloud`)"
+      - "traefik.http.routers.coder-secure.tls=true"
+      - "traefik.http.routers.coder-secure.tls.certresolver=cloudflare"
+
+      # Coder internal port
+      - "traefik.http.services.coder.loadbalancer.server.port=7080"
+
+networks:
+  aether-net:
+    external: true
+  postgresql-net:
+    external: true
+
+secrets:
+  PG_CODER_USER:
+    file: "/containers/secrets/postgresql/coder_user"
+  PG_CODER_PASSWORD:
+    file: "/containers/secrets/postgresql/coder_password"
+  AK_CODER_CLIENT_ID:
+    file: "/containers/secrets/authentik/coder_client_id"
+  AK_CODER_CLIENT_SECRET:
+    file: "/containers/secrets/authentik/coder_client_secret"
+  CODER_DOCKER_CA:
+    file: "/containers/secrets/coder/docker_ca.pem"
+  CODER_DOCKER_CERT:
+    file: "/containers/secrets/coder/docker_cert.pem"
+  CODER_DOCKER_KEY:
+    file: "/containers/secrets/coder/docker_key.pem"
