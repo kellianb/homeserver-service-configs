@@ -266,7 +266,7 @@ services:
       - "traefik.http.services.radarr.loadbalancer.server.port=7878"
 
   lidarr:
-    image: ghcr.io/linuxserver/lidarr:3.1.6.5079-ls54@sha256:a41dc107e2ef71a8f6dd4dffb0e3d996dbdf1861203198f59b8a522953d1e77d
+    image: ghcr.io/linuxserver/lidarr:3.1.6.5079-ls55@sha256:bf97a09d257a9b6545ffd6dc1d14ac9c1d87ad8a59e7ff18cc008ef20de9038a
     container_name: lidarr
     user: "1012:3500"
     restart: unless-stopped
